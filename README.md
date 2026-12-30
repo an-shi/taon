@@ -123,6 +123,24 @@ $ jq '.[0]' pkg/taon/testdata/example.json | taon -c seq,word,bool
 +------+---------------------+
 ```
 
+For nested JSON, use dotted paths or select several paths at once. Quote
+wildcards to prevent the shell from expanding them.
+
+```bash
+$ echo '[{"key":1,"doc":{"name":"Alice","_id":"A"}}]' | taon -c 'key,doc.*'
++-----+---------+----------+
+| key | doc._id | doc.name |
++-----+---------+----------+
+| 1   | A       | Alice    |
++-----+---------+----------+
+```
+
+`doc.*` selects all fields under `doc`. Use `*._id` to select nested
+fields ending in `._id`. A bare name such as `_id` also matches nested
+fields when there is no exact match. Each selector expands in alphabetical
+order across all records. Overlapping paths appear once, at their first
+requested position. These selectors also work on a single object.
+
 ### Markdown
 
 Print a table as markdown:

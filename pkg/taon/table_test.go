@@ -235,6 +235,62 @@ func TestRenderColumns(t *testing.T) {
 	}
 }
 
+func TestRenderNestedColumns(t *testing.T) {
+	tests := []struct {
+		name    string
+		input   string
+		columns Columns
+		headers []string
+		rows    [][]string
+	}{
+		{
+			"prefix across records",
+			`[{"id":1,"doc":{"name":"Alice"},"docs":{"n":9}},{"id":2,"doc":{"_id":"B","info":{"n":3}}}]`,
+			Columns{"id", "doc.*", "doc.name"},
+			[]string{"id", "doc._id", "doc.info.n", "doc.name"},
+			[][]string{{"1", "", "", "Alice"}, {"2", "B", "3", ""}},
+		},
+		{
+			"nested leaf shorthand",
+			`{"doc":{"_id":"A","other_id":1},"items":[{"_id":"B"}]}`,
+			Columns{"_id"},
+			[]string{"keys", "values"},
+			[][]string{{"doc._id", "A"}, {"items.0._id", "B"}},
+		},
+		{
+			"exact name before explicit suffix",
+			`[{"doc":{"_id":"A"},"_id":"B"}]`,
+			Columns{"_id", "missing", "*._id"},
+			[]string{"_id", "missing", "doc._id"},
+			[][]string{{"B", "", "A"}},
+		},
+		{
+			"literal dotted name",
+			`{"doc.name":"Alice","other":{"doc":{"name":"Bob"}}}`,
+			Columns{"doc.name"},
+			[]string{"keys", "values"},
+			[][]string{{"doc.name", "Alice"}},
+		},
+		{
+			"no columns to infer",
+			`[]`,
+			nil, nil, nil,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			table := NewTable()
+			table.SetColumns(tt.columns)
+			if err := table.Render(bytes.NewBufferString(tt.input), io.Discard); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(table.headers, tt.headers) || !reflect.DeepEqual(table.rows, tt.rows) {
+				t.Errorf("got %v %v, want %v %v", table.headers, table.rows, tt.headers, tt.rows)
+			}
+		})
+	}
+}
+
 // TestErrorMiscJSONArray to ensure we are returning error on arbitrary JSON array
 func TestErrorMiscJSONArray(t *testing.T) {
 	r, err := os.Open("testdata/misc_array.json")
